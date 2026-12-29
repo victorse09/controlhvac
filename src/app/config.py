@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 APP_NAME = "ControlHVAC"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.2"
 APP_ORGANIZATION = "HVAC Systems"
 
 class AppConfig:

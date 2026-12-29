@@ -18,6 +18,7 @@ import zipfile
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from src.app.config import APP_VERSION
 from src.data.json_storage import JsonStorageEngine
 
 
@@ -191,7 +192,7 @@ class BackupService:
             "created_at": now_dt.isoformat(),
             "created_at_local": datetime.now().strftime("%d-%m-%Y %H:%M:%S"),
             "app_name": "ControlHVAC CMMS",
-            "app_version": "1.0.0",
+            "app_version": APP_VERSION,
             "comments": comments.strip(),
             "source_data_dir": self.base_dir,
             "summary": {
@@ -430,7 +431,7 @@ class BackupService:
             "created_at": datetime.now(timezone.utc).isoformat(),
             "created_at_local": "Fecha desconocida (archivo legado)",
             "app_name": "ControlHVAC CMMS",
-            "app_version": "1.0.0",
+            "app_version": APP_VERSION,
             "comments": "Respaldo importado sin manifiesto original",
             "source_data_dir": "",
             "summary": {

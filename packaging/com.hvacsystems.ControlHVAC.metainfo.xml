@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.hvacsystems.ControlHVAC</id>
+  <name>ControlHVAC</name>
+  <summary>CMMS de Climatización y Gestión de Activos HVAC</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="com.hvacsystems">
+    <name>Victor (HVAC Systems)</name>
+  </developer>
+  <description>
+    <p>
+      ControlHVAC es un Sistema de Gestión de Mantenimiento Computarizado (CMMS)
+      de escritorio diseñado para ingeniería, contratos de mantenimiento e instalaciones
+      de climatización (HVAC / BMS / Electromecánica).
+    </p>
+    <p>
+      Permite administrar clientes, sedes, catálogo especializado de 18 tipos de equipos HVAC,
+      averías e incidencias, órdenes de trabajo preventivas y correctivas, inventario de pañol
+      y repuestos, librería técnica documental, respaldos con manifiesto y sincronización
+      multi-equipo mediante ownCloud (WebDAV).
+    </p>
+  </description>
+  <launchable type="desktop-id">com.hvacsystems.ControlHVAC.desktop</launchable>
+  <url type="homepage">https://github.com/victorse09/controlhvac</url>
+  <url type="bugtracker">https://github.com/victorse09/controlhvac/issues</url>
+  <releases>
+    <release version="1.1.2" date="2026-12-29">
+      <description>
+        <ul>
+          <li>Sincronización multi-equipo con servidor ownCloud vía WebDAV (IP fija y SSL autofirmado).</li>
+          <li>Campos de tracción del ventilador y cantidad de correas en Torres de Enfriamiento.</li>
+          <li>Soporte dinámico de versiones de Python (3.10 a 3.15+) y auto-reparación de entorno virtual.</li>
+          <li>Empaquetado oficial para Linux (.deb y Flatpak) y Windows (.exe portátil e instalador).</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1" />
+</component>

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ControlHVAC
+GenericName=CMMS de Climatización
+Comment=Sistema CMMS de Climatización, Gestión de Activos HVAC, Órdenes de Trabajo y Sincronización ownCloud
+Exec=controlhvac %F
+Icon=com.hvacsystems.ControlHVAC
+Terminal=false
+Categories=Office;Utility;Engineering;
+Keywords=HVAC;CMMS;Mantenimiento;Climatizacion;Chiller;AHU;ownCloud;
+StartupNotify=true
+StartupWMClass=ControlHVAC

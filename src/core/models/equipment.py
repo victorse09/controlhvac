@@ -179,6 +179,8 @@ TECHNICAL_SPEC_FIELDS = {
         ("design_approach_unit", "Unidad Approach Diseño", "str", "", "°C"),
         ("fill_type", "Tipo de Intercambiador de Calor", "str", "", ""),
         ("fan_type", "Tipo de Ventilador", "str", "", ""),
+        ("drive_type", "Tracción / Transmisión del Ventilador", "str", "", ""),
+        ("belt_count", "Cantidad de Correas (si usa correa)", "int", "", 0),
         ("motor_power_kw", "Potencia Motor", "float", "kW", 0.0),
         ("motor_power_unit", "Unidad de Potencia Motor", "str", "", "kW"),
         ("basin_makeup_type", "Tipo de Llenado de Piscina", "str", "", ""),

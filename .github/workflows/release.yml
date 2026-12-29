@@ -1,0 +1,196 @@
+name: Build & Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versión del release (ej. 1.1.2, sin la v inicial)'
+        required: false
+        default: '1.1.2'
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: Determinar Versión
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolver versión y etiqueta
+        id: ver
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+            VERSION="${TAG#v}"
+          elif [[ -n "${{ github.event.inputs.version }}" ]]; then
+            VERSION="${{ github.event.inputs.version }}"
+            TAG="v${VERSION}"
+          else
+            VERSION=$(python3 -c "import re; m=re.search(r'APP_VERSION\s*=\s*\"([^\"]+)\"', open('src/app/config.py').read()); print(m.group(1))")
+            TAG="v${VERSION}"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Building ControlHVAC version=${VERSION} tag=${TAG}"
+
+  build-deb:
+    name: Construir Paquete Linux (.deb)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir paquete .deb
+        run: |
+          chmod +x packaging/build_deb.sh
+          ./packaging/build_deb.sh "${{ needs.prepare.outputs.version }}"
+          dpkg-deb --info "dist/packages/controlhvac_${{ needs.prepare.outputs.version }}_all.deb"
+
+      - name: Subir artefacto .deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-deb
+          path: dist/packages/*.deb
+          if-no-files-found: error
+
+  build-flatpak:
+    name: Construir Paquete Linux (Flatpak)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Flatpak y Flatpak Builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
+
+      - name: Construir bundle .flatpak
+        run: |
+          chmod +x packaging/build_flatpak.sh
+          ./packaging/build_flatpak.sh "${{ needs.prepare.outputs.version }}"
+          ls -lh dist/packages/*.flatpak
+
+      - name: Subir artefacto Flatpak
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-flatpak
+          path: dist/packages/*.flatpak
+          if-no-files-found: error
+
+  build-windows:
+    name: Construir Ejecutable e Instalador Windows (.exe)
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar dependencias y PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install "PySide6-Essentials>=6.7.0" "Pillow>=10.0.0" "openpyxl>=3.1.0" "fpdf2>=2.7.0" pyinstaller
+
+      - name: Compilar Ejecutable Portátil Único (ControlHVAC_Portable.exe)
+        run: |
+          pyinstaller --noconfirm --clean ControlHVAC_onefile.spec
+
+      - name: Compilar Aplicación para Instalador (onedir)
+        run: |
+          pyinstaller --noconfirm --clean ControlHVAC.spec
+
+      - name: Generar Instalador Windows con Inno Setup
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          if (-not (Test-Path $iscc)) {
+            $iscc = (Get-Command iscc.exe -ErrorAction Stop).Source
+          }
+          & $iscc "/DMyAppVersion=$env:APP_VERSION" installer.iss
+
+      - name: Preparar archivos de Release Windows
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          New-Item -ItemType Directory -Force -Path release_windows | Out-Null
+          Copy-Item "dist\ControlHVAC_Portable.exe" "release_windows\ControlHVAC_v$($env:APP_VERSION)_Windows_Portable.exe"
+          Copy-Item "installer_output\ControlHVAC_Setup_v$($env:APP_VERSION).exe" "release_windows\ControlHVAC_Setup_v$($env:APP_VERSION).exe"
+          Get-ChildItem release_windows
+
+      - name: Subir artefactos Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-windows
+          path: release_windows/*.exe
+          if-no-files-found: error
+
+  publish-release:
+    name: Publicar GitHub Release
+    needs: [prepare, build-deb, build-flatpak, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descargar todos los artefactos
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          merge-multiple: true
+
+      - name: Generar SHA256SUMS.txt
+        run: |
+          cd release_assets
+          sha256sum * > SHA256SUMS.txt
+          ls -lh
+          cat SHA256SUMS.txt
+
+      - name: Crear o actualizar GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.prepare.outputs.tag }}
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          cat > release_notes.md <<EOF
+          ## ControlHVAC v${APP_VERSION} — CMMS de Climatización
+
+          ### Novedades principales
+          - **Sincronización con ownCloud (WebDAV)**: nueva pestaña en *Configuración → Sincronización* para mantener una fuente común entre PC de escritorio y portátil (soporte para IP fija, SSL autofirmado, sincronización bidireccional de 3 vías, vista previa, respaldo preventivo automático y auto-sync al iniciar/cerrar).
+          - **Torres de Enfriamiento**: nuevos campos técnicos de *Tracción / Transmisión del Ventilador* y *Cantidad de Correas* dinámico.
+          - **Lanzador Linux (`run.sh`)**: detección dinámica de versión de Python (3.10 a 3.15+) y auto-reparación del entorno virtual.
+
+          ### Archivos incluidos en este Release
+          - **Windows (Instalador)**: \`ControlHVAC_Setup_v${APP_VERSION}.exe\`
+          - **Windows (Ejecutable Portátil)**: \`ControlHVAC_v${APP_VERSION}_Windows_Portable.exe\`
+          - **Linux Debian / Ubuntu**: \`controlhvac_${APP_VERSION}_all.deb\`
+          - **Linux Universal (Flatpak)**: \`ControlHVAC-v${APP_VERSION}-x86_64.flatpak\`
+          - **Verificación de integridad**: \`SHA256SUMS.txt\`
+          EOF
+
+          if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            gh release edit "${TAG_NAME}" --title "ControlHVAC ${TAG_NAME}" --notes-file release_notes.md
+            gh release upload "${TAG_NAME}" release_assets/* --clobber
+          else
+            gh release create "${TAG_NAME}" release_assets/* \
+              --title "ControlHVAC ${TAG_NAME}" \
+              --notes-file release_notes.md \
+              --latest
+          fi

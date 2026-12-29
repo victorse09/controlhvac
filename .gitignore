@@ -9,10 +9,15 @@ __pycache__/
 *$py.class
 *.so
 
-# Empaquetado y compilación (PyInstaller / Inno Setup)
+# Empaquetado y compilación (PyInstaller / Inno Setup / .deb / Flatpak)
 build/
 dist/
 Output/
+installer_output/
+.flatpak-builder/
+flatpak-repo/
+*.deb
+*.flatpak
 
 # Datos locales del usuario y backups (se autogeneran en ejecución)
 data/

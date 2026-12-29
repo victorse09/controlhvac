@@ -1,0 +1,56 @@
+app-id: com.hvacsystems.ControlHVAC
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: controlhvac
+
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --filesystem=home
+  - --env=PYTHONPATH=/app/lib/controlhvac:/app/lib/controlhvac/site-packages
+  - --env=QT_LOGGING_RULES=kf.iconthemes.debug=false;kf.iconthemes.warning=false
+
+build-options:
+  build-args:
+    - --share=network
+
+modules:
+  - name: python-dependencies
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/lib/controlhvac/site-packages
+      - pip3 install --no-cache-dir --target=/app/lib/controlhvac/site-packages "PySide6-Essentials>=6.7.0" "Pillow>=10.0.0" "openpyxl>=3.1.0" "fpdf2>=2.7.0"
+
+  - name: controlhvac
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/lib/controlhvac /app/bin /app/share/applications /app/share/metainfo /app/share/icons/hicolor/scalable/apps /app/share/icons/hicolor/256x256/apps
+      - cp -r src assets /app/lib/controlhvac/
+      - find /app/lib/controlhvac -type d -name "__pycache__" -exec rm -rf {} + || true
+      - |
+        cat <<'EOF' > /app/bin/controlhvac
+        #!/bin/sh
+        export PYTHONPATH="/app/lib/controlhvac:/app/lib/controlhvac/site-packages${PYTHONPATH:+:$PYTHONPATH}"
+        export QT_LOGGING_RULES="kf.iconthemes.debug=false;kf.iconthemes.warning=false"
+        cd /app/lib/controlhvac
+        exec python3 -m src.main "$@"
+        EOF
+      - chmod +x /app/bin/controlhvac
+      - install -Dm644 packaging/com.hvacsystems.ControlHVAC.desktop /app/share/applications/com.hvacsystems.ControlHVAC.desktop
+      - install -Dm644 packaging/com.hvacsystems.ControlHVAC.metainfo.xml /app/share/metainfo/com.hvacsystems.ControlHVAC.metainfo.xml
+      - install -Dm644 assets/icons/app_icon.svg /app/share/icons/hicolor/scalable/apps/com.hvacsystems.ControlHVAC.svg
+      - install -Dm644 assets/icons/app_icon.png /app/share/icons/hicolor/256x256/apps/com.hvacsystems.ControlHVAC.png
+    sources:
+      - type: dir
+        path: ../../src
+        dest: src
+      - type: dir
+        path: ../../assets
+        dest: assets
+      - type: dir
+        path: ../../packaging
+        dest: packaging

@@ -1,13 +1,52 @@
 ﻿# -*- mode: python ; coding: utf-8 -*-
 import os
-import sys
+from PyInstaller.utils.hooks import collect_submodules
 
 block_cipher = None
-
 project_dir = os.path.abspath(SPECPATH)
 
 datas = [
     (os.path.join(project_dir, 'assets'), 'assets'),
+]
+
+hiddenimports = [
+    'PySide6.QtCore',
+    'PySide6.QtGui',
+    'PySide6.QtWidgets',
+    'PySide6.QtSvg',
+    'PySide6.QtSvgWidgets',
+    'openpyxl',
+    'fpdf',
+    'PIL',
+    'PIL.Image',
+    'PIL.ImageDraw',
+] + collect_submodules('src')
+
+excludes = [
+    'PySide6.QtWebEngineCore',
+    'PySide6.QtWebEngineWidgets',
+    'PySide6.QtWebEngineQuick',
+    'PySide6.Qt3DCore',
+    'PySide6.Qt3DRender',
+    'PySide6.Qt3DExtras',
+    'PySide6.Qt3DInput',
+    'PySide6.Qt3DAnimation',
+    'PySide6.QtMultimedia',
+    'PySide6.QtMultimediaWidgets',
+    'PySide6.QtQuick',
+    'PySide6.QtQuickWidgets',
+    'PySide6.QtQml',
+    'PySide6.QtCharts',
+    'PySide6.QtPdf',
+    'PySide6.QtPdfWidgets',
+    'PySide6.QtBluetooth',
+    'PySide6.QtPositioning',
+    'PySide6.QtLocation',
+    'PySide6.QtSensors',
+    'PySide6.QtWebChannel',
+    'PySide6.QtWebSockets',
+    'tkinter',
+    'matplotlib',
 ]
 
 a = Analysis(
@@ -15,22 +54,11 @@ a = Analysis(
     pathex=[project_dir],
     binaries=[],
     datas=datas,
-    hiddenimports=[
-        'PySide6.QtCore',
-        'PySide6.QtGui',
-        'PySide6.QtWidgets',
-        'PySide6.QtSvg',
-        'PySide6.QtSvgWidgets',
-        'openpyxl',
-        'fpdf',
-        'PIL',
-        'PIL.Image',
-        'PIL.ImageDraw',
-    ],
+    hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=excludes,
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,
@@ -48,7 +76,7 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,
     console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
@@ -64,7 +92,7 @@ coll = COLLECT(
     a.zipfiles,
     a.datas,
     strip=False,
-    upx=True,
+    upx=False,
     upx_exclude=[],
     name='ControlHVAC',
 )

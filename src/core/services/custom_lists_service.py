@@ -194,6 +194,13 @@ DEFAULT_CUSTOM_LISTS = {
         "Centrífugo Bajo Ruido",
         "Accionamiento Directo EC",
     ],
+    "tower_drive_type": [
+        "Transmisión por Correa(s) y Poleas",
+        "Acoplamiento Directo al Eje",
+        "Motorreductor (Caja Reductora / Engranajes)",
+        "Motorreductor con Eje Cardán",
+        "Motor EC de Accionamiento Directo",
+    ],
     "tower_basin_makeup_type": [
         "Manual",
         "Válvula de Llenado por Flotador Mecánico",
@@ -566,6 +573,7 @@ EQUIPMENT_DROPDOWN_MAP = {
     "COOLING_TOWER": [
         ("tower_fill_type", "Tipo de Intercambiador de Calor", "fill_type"),
         ("tower_fan_type", "Tipo de Ventilador", "fan_type"),
+        ("tower_drive_type", "Tracción / Transmisión del Ventilador", "drive_type"),
         ("tower_basin_makeup_type", "Tipo de Llenado de Piscina", "basin_makeup_type"),
         ("tower_drain_type", "Tipo de Drenaje", "drain_type"),
         ("tower_blowdown_type", "Tipo de Purga", "blowdown_type"),
@@ -698,7 +706,7 @@ class CustomListsService:
                 "length_mm_unit", "length_m_unit", "volume_unit",
                 "electric_voltage_unit", "electric_current_unit",
                 "rooftop_capacity_unit", "split_drain_pump_type",
-                "tower_basin_makeup_type", "tower_drain_type", "tower_blowdown_type",
+                "tower_drive_type", "tower_basin_makeup_type", "tower_drain_type", "tower_blowdown_type",
                 "ewh_electrical_phase", "ewh_mounting_type", "ewh_element_type",
                 "ewh_anode_type", "ewh_anode_status", "ewh_relief_valve_type", "ewh_thermostat_type",
                 "vfd_application", "vfd_voltage", "vfd_enclosure_ip",

@@ -757,6 +757,23 @@ class EquipmentDialog(QDialog):
             tech_fl.addRow(display_label, w)
             self.tech_fields[field_name] = w
 
+        # Dynamic behavior: if drive_type and belt_count are present, toggle belt_count based on drive_type selection
+        if "drive_type" in self.tech_fields and "belt_count" in self.tech_fields:
+            drive_w = self.tech_fields["drive_type"]
+            belt_w = self.tech_fields["belt_count"]
+            if isinstance(drive_w, QComboBox) and isinstance(belt_w, QSpinBox):
+                def _update_belt_state():
+                    if getattr(self, 'is_read_only', False):
+                        belt_w.setEnabled(False)
+                        return
+                    txt = drive_w.currentText().lower()
+                    uses_belt = ("correa" in txt) or (not drive_w.currentData() and txt == "(seleccionar opción)")
+                    belt_w.setEnabled(uses_belt)
+                    if not uses_belt and drive_w.currentData():
+                        belt_w.setValue(0)
+                drive_w.currentIndexChanged.connect(lambda _: _update_belt_state())
+                _update_belt_state()
+
         if hasattr(self, 'is_read_only'):
             for widget in self.tech_fields.values():
                 if isinstance(widget, (QLineEdit, QTextEdit)):

@@ -9,10 +9,12 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap, QCursor
 
+from src.app.config import APP_VERSION
 from src.ui.theme import THEME_LABELS, apply_theme
 from src.ui.dialogs.excel_import_dialog import ExcelImportWidget
 from src.ui.dialogs.custom_lists_widget import CustomListsWidget
 from src.ui.dialogs.bulk_equipment_widget import BulkEquipmentWidget, _create_section_card
+from src.ui.dialogs.sync_settings_widget import SyncSettingsWidget
 from src.ui.icon_manager import IconManager
 
 class SettingsDialog(QDialog):
@@ -55,7 +57,7 @@ class SettingsDialog(QDialog):
         lbl_title = QLabel("Configuración y Administración del Sistema")
         lbl_title.setObjectName("detailTitleLabel")
         lbl_title.setStyleSheet("font-size: 16px; font-weight: 700; background: transparent;")
-        lbl_sub = QLabel("Edición masiva de equipos, listas desplegables, importación Excel, apariencia, respaldos y papelera")
+        lbl_sub = QLabel("Edición masiva de equipos, listas desplegables, importación Excel, sincronización ownCloud, apariencia, respaldos y papelera")
         lbl_sub.setObjectName("kvKeyLabel")
         lbl_sub.setStyleSheet("font-size: 11.5px; background: transparent;")
         title_col.addWidget(lbl_title)
@@ -237,7 +239,7 @@ class SettingsDialog(QDialog):
         sys_layout = QFormLayout(gb_sys)
         sys_layout.setContentsMargins(14, 12, 14, 12)
         sys_layout.addRow("Aplicación:", QLabel("ControlHVAC - CMMS Climatización"))
-        sys_layout.addRow("Versión:", QLabel("v1.0.0"))
+        sys_layout.addRow("Versión:", QLabel(f"v{APP_VERSION}"))
         gen_layout.addWidget(card_sys)
         gen_layout.addStretch()
 
@@ -247,7 +249,15 @@ class SettingsDialog(QDialog):
         tab_gen_layout.addWidget(tab_gen_scroll)
         self.tabs.addTab(self.tab_general, IconManager.get_icon("settings.svg", "#8B5CF6"), "Apariencia y Sistema")
 
-        # --- TAB 5: Papelera de Reciclaje ---
+        # --- TAB 5: Sincronización (ownCloud) ---
+        self.tab_sync = QWidget()
+        tab_sync_layout = QVBoxLayout(self.tab_sync)
+        tab_sync_layout.setContentsMargins(6, 6, 6, 6)
+        self.sync_settings_widget = SyncSettingsWidget(self.main_window, parent=self.tab_sync)
+        tab_sync_layout.addWidget(self.sync_settings_widget)
+        self.tabs.addTab(self.tab_sync, IconManager.get_icon("refresh.svg", "#0EA5E9"), "Sincronización")
+
+        # --- TAB 6: Papelera de Reciclaje ---
         self.tab_recycle = QWidget()
         rec_layout = QVBoxLayout(self.tab_recycle)
         rec_layout.setContentsMargins(12, 12, 12, 12)
@@ -292,9 +302,30 @@ class SettingsDialog(QDialog):
         btn_close.setObjectName("primaryButton")
         btn_close.setMinimumWidth(160)
         btn_close.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_close.clicked.connect(self.accept)
+        btn_close.clicked.connect(self._on_close_requested)
         footer_layout.addWidget(btn_close)
         layout.addWidget(footer_bar)
+
+    def _on_close_requested(self):
+        if hasattr(self, "sync_settings_widget") and self.sync_settings_widget.is_busy:
+            QMessageBox.warning(
+                self,
+                "Sincronización en Curso",
+                "Hay una sincronización con ownCloud en progreso. Espere a que finalice o presiónela para cancelar antes de cerrar.",
+            )
+            return
+        self.accept()
+
+    def closeEvent(self, event):
+        if hasattr(self, "sync_settings_widget") and self.sync_settings_widget.is_busy:
+            QMessageBox.warning(
+                self,
+                "Sincronización en Curso",
+                "Hay una sincronización con ownCloud en progreso. Espere a que finalice o cancélela antes de cerrar.",
+            )
+            event.ignore()
+            return
+        super().closeEvent(event)
 
     def _update_logo_preview(self):
         logo_path = self.state_manager.get_logo_path()

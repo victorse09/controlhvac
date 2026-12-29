@@ -25,6 +25,7 @@ from src.core.services.custom_lists_service import CustomListsService
 from src.core.services.incident_service import IncidentService
 from src.core.services.technician_service import TechnicianService
 from src.core.services.library_service import LibraryService
+from src.core.services.owncloud_sync_service import OwnCloudSyncService
 from src.ui.dialogs.settings_dialog import SettingsDialog
 
 from src.ui.views.dashboard_view import DashboardView
@@ -37,7 +38,7 @@ class MainWindow(QMainWindow):
         self.state_manager = state_manager
         
         self.setWindowTitle("ControlHVAC - CMMS de Climatización")
-        self.setWindowIcon(QIcon("assets/icons/app_icon.svg"))
+        self.setWindowIcon(IconManager.get_icon("app_icon"))
         self.setMinimumSize(1200, 800)
 
         # Pre-initialize service references
@@ -53,9 +54,14 @@ class MainWindow(QMainWindow):
         self.maintenance_service = None
         self.inventory_service = None
         self.export_service = None
+        self.owncloud_sync_service = OwnCloudSyncService(self.config)
+        self._bg_sync_worker = None
+        self._startup_sync_triggered = False
+        self._exit_sync_done = False
         
         # UI Setup
         self._setup_ui()
+        self.update_sync_status_bar()
         
         # Load sidebar logo if configured
         self.sidebar.update_logo(self.state_manager.get_logo_path())
@@ -67,6 +73,7 @@ class MainWindow(QMainWindow):
             self._initialize_services()
             self._create_views()
             self._switch_view("dashboard")
+            self._schedule_startup_owncloud_sync()
         
     def _setup_ui(self):
         central_widget = QWidget()
@@ -109,6 +116,25 @@ class MainWindow(QMainWindow):
         footer_layout.addWidget(folder_icon_lbl)
         footer_layout.addWidget(self.data_folder_label)
         footer_layout.addStretch()
+
+        # Subtle ownCloud Sync status & quick action in footer bar
+        self.sync_status_label = QLabel("")
+        self.sync_status_label.setObjectName("muted")
+        self.sync_status_label.setStyleSheet("color: #64748B; font-size: 11px;")
+        self.sync_status_label.hide()
+
+        self.btn_quick_sync = QPushButton(" Sincronizar ownCloud")
+        self.btn_quick_sync.setIcon(IconManager.get_icon("refresh.svg", "#38BDF8", 13))
+        self.btn_quick_sync.setIconSize(QSize(13, 13))
+        self.btn_quick_sync.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_quick_sync.setStyleSheet(
+            "QPushButton { padding: 2px 9px; font-size: 11px; border-radius: 5px; }"
+        )
+        self.btn_quick_sync.clicked.connect(self._trigger_quick_owncloud_sync)
+        self.btn_quick_sync.hide()
+
+        footer_layout.addWidget(self.sync_status_label)
+        footer_layout.addWidget(self.btn_quick_sync)
 
         right_layout.addWidget(footer_widget)
         
@@ -296,8 +322,166 @@ class MainWindow(QMainWindow):
         if dialog.exec():
             pass
         self.sidebar.update_logo(self.state_manager.get_logo_path())
+        self.update_sync_status_bar()
+
+    def update_sync_status_bar(self, custom_text: str = "", color: str = "#64748B"):
+        """Update the subtle ownCloud sync status indicator in the bottom footer."""
+        if not hasattr(self, "sync_status_label") or not self.owncloud_sync_service:
+            return
+        cfg = self.owncloud_sync_service.load_config()
+        if not cfg.is_configured:
+            self.sync_status_label.hide()
+            self.btn_quick_sync.hide()
+            return
+
+        if custom_text:
+            self.sync_status_label.setText(custom_text)
+            self.sync_status_label.setStyleSheet(f"color: {color}; font-size: 11px; font-weight: 600;")
+        else:
+            if cfg.last_sync_status == "OK" and cfg.last_sync_at:
+                self.sync_status_label.setText(f"☁ ownCloud sincronizado: {cfg.last_sync_at}")
+                self.sync_status_label.setStyleSheet("color: #10B981; font-size: 11px;")
+            elif cfg.last_sync_status == "CON_ERRORES":
+                self.sync_status_label.setText(f"☁ ownCloud (con avisos): {cfg.last_sync_at}")
+                self.sync_status_label.setStyleSheet("color: #F59E0B; font-size: 11px;")
+            else:
+                self.sync_status_label.setText(f"☁ ownCloud: /{cfg.remote_folder}")
+                self.sync_status_label.setStyleSheet("color: #38BDF8; font-size: 11px;")
+
+        self.sync_status_label.show()
+        self.btn_quick_sync.show()
+
+    def _schedule_startup_owncloud_sync(self):
+        if self._startup_sync_triggered or not self.owncloud_sync_service:
+            return
+        cfg = self.owncloud_sync_service.load_config()
+        if cfg.is_configured and cfg.auto_sync_startup and self.config.is_data_dir_set:
+            self._startup_sync_triggered = True
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(2200, lambda: self._run_background_owncloud_sync(silent=True))
+
+    def _trigger_quick_owncloud_sync(self):
+        self._run_background_owncloud_sync(silent=False)
+
+    def _run_background_owncloud_sync(self, silent: bool = False):
+        if not self.owncloud_sync_service or not self.config.is_data_dir_set:
+            return
+        if self._bg_sync_worker is not None and self._bg_sync_worker.isRunning():
+            return
+
+        cfg = self.owncloud_sync_service.load_config()
+        if not cfg.is_configured:
+            return
+
+        from src.ui.dialogs.sync_settings_widget import OwnCloudSyncThread
+
+        self.btn_quick_sync.setEnabled(False)
+        self.update_sync_status_bar("☁ Sincronizando con ownCloud...", "#38BDF8")
+
+        worker = OwnCloudSyncThread(
+            sync_service=self.owncloud_sync_service,
+            action="sync",
+            data_dir=self.config.data_dir,
+            cfg=cfg,
+            mode="bidirectional",
+            parent=self,
+        )
+        worker.progress.connect(
+            lambda cur, tot, msg: self.update_sync_status_bar(f"☁ ownCloud ({cur}/{tot})...", "#38BDF8")
+        )
+
+        def _on_done(_action, res):
+            self.btn_quick_sync.setEnabled(True)
+            if res.get("local_changed"):
+                self._initialize_services()
+                self._create_views()
+                active_sec = getattr(self.sidebar, "active_section", None) or "dashboard"
+                self._switch_view(active_sec)
+                self.sidebar.update_logo(self.state_manager.get_logo_path())
+            self.update_sync_status_bar()
+            if not silent:
+                if res.get("errors"):
+                    QMessageBox.warning(
+                        self,
+                        "Sincronización ownCloud con Avisos",
+                        f"Resumen: {res.get('summary', '')}\n\nErrores:\n" + "\n".join(res["errors"][:5]),
+                    )
+                else:
+                    QMessageBox.information(
+                        self,
+                        "Sincronización ownCloud Completada",
+                        f"Datos sincronizados correctamente con ownCloud.\n\n"
+                        f"• Subidos: {res.get('uploaded', 0)}\n"
+                        f"• Descargados: {res.get('downloaded', 0)}\n"
+                        f"• Sin cambios: {res.get('unchanged', 0)}",
+                    )
+
+        def _on_fail(_action, err):
+            self.btn_quick_sync.setEnabled(True)
+            self.update_sync_status_bar("☁ ownCloud sin conexión (modo local)", "#F59E0B")
+            if not silent:
+                QMessageBox.warning(self, "Error al Sincronizar con ownCloud", err)
+
+        worker.finished_result.connect(_on_done)
+        worker.failed.connect(_on_fail)
+        self._bg_sync_worker = worker
+        worker.start()
+
+    def _run_exit_owncloud_sync(self) -> bool:
+        """Optionally sync before closing when auto_sync_exit is enabled."""
+        if self._exit_sync_done or not self.owncloud_sync_service or not self.config.is_data_dir_set:
+            return True
+        cfg = self.owncloud_sync_service.load_config()
+        if not (cfg.is_configured and cfg.auto_sync_exit):
+            return True
+
+        from PySide6.QtWidgets import QProgressDialog
+        from src.ui.dialogs.sync_settings_widget import OwnCloudSyncThread
+
+        dlg = QProgressDialog(
+            "Sincronizando cambios con ownCloud antes de salir...",
+            "Cerrar sin esperar",
+            0,
+            0,
+            self,
+        )
+        dlg.setWindowTitle("Sincronización ownCloud")
+        dlg.setWindowModality(Qt.WindowModality.WindowModal)
+        dlg.setMinimumDuration(0)
+        dlg.setAutoClose(False)
+        dlg.setAutoReset(False)
+
+        worker = OwnCloudSyncThread(
+            sync_service=self.owncloud_sync_service,
+            action="sync",
+            data_dir=self.config.data_dir,
+            cfg=cfg,
+            mode="bidirectional",
+            parent=self,
+        )
+
+        def _prog(cur, tot, msg):
+            if tot > 0:
+                dlg.setMaximum(tot)
+                dlg.setValue(cur)
+                dlg.setLabelText(f"Sincronizando ({cur}/{tot}): {msg}")
+
+        worker.progress.connect(_prog)
+        worker.finished_result.connect(lambda *_: dlg.accept())
+        worker.failed.connect(lambda *_: dlg.accept())
+        dlg.canceled.connect(worker.request_cancel)
+
+        worker.start()
+        dlg.exec()
+        if worker.isRunning():
+            worker.request_cancel()
+            worker.wait(1500)
+
+        self._exit_sync_done = True
+        return True
 
     def closeEvent(self, event):
+        self._run_exit_owncloud_sync()
         self.state_manager.save_window_state(self)
         super().closeEvent(event)
 

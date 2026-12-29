@@ -2,6 +2,7 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout, QPushButton, QLabel, QSpacer
 from PySide6.QtCore import Signal, Qt, QSize
 from PySide6.QtGui import QCursor, QPixmap
 import os
+from src.app.config import APP_VERSION
 from ..icon_manager import IconManager
 
 class Sidebar(QWidget):
@@ -107,7 +108,7 @@ class Sidebar(QWidget):
         settings_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         settings_btn.clicked.connect(self.settings_requested.emit)
         
-        version_label = QLabel("v1.0.0")
+        version_label = QLabel(f"v{APP_VERSION}")
         version_label.setObjectName("muted")
         version_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
