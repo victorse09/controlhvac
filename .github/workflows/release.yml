@@ -114,15 +114,37 @@ jobs:
 
       - name: Probar arranque de ejecutables Windows (smoke test)
         shell: pwsh
-        env:
-          QT_QPA_PLATFORM: offscreen
         run: |
-          $p1 = Start-Process -FilePath "dist\ControlHVAC\ControlHVAC.exe" -ArgumentList "--smoke-test" -Wait -PassThru
-          if ($p1.ExitCode -ne 0) { Write-Error "ControlHVAC.exe falló smoke test con código $($p1.ExitCode)"; exit 1 }
-          Write-Host "[OK] dist\ControlHVAC\ControlHVAC.exe arrancó correctamente"
-          $p2 = Start-Process -FilePath "dist\ControlHVAC_Portable.exe" -ArgumentList "--smoke-test" -Wait -PassThru
-          if ($p2.ExitCode -ne 0) { Write-Error "ControlHVAC_Portable.exe falló smoke test con código $($p2.ExitCode)"; exit 1 }
-          Write-Host "[OK] dist\ControlHVAC_Portable.exe arrancó correctamente"
+          Get-ChildItem -Path "dist\ControlHVAC" -Recurse -Filter "q*.dll" | Select-Object -ExpandProperty FullName
+          $hasOffscreen = (Get-ChildItem -Path "dist\ControlHVAC" -Recurse -Filter "qoffscreen.dll" -ErrorAction SilentlyContinue).Count -gt 0
+          if ($hasOffscreen) {
+            $env:QT_QPA_PLATFORM = "offscreen"
+            Write-Host "[INFO] Usando QT_QPA_PLATFORM=offscreen"
+          } else {
+            Remove-Item Env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue
+            Write-Host "[INFO] Usando plataforma nativa Windows (qwindows.dll)"
+          }
+          foreach ($exe in @("dist\ControlHVAC\ControlHVAC.exe", "dist\ControlHVAC_Portable.exe")) {
+            $logFile = Join-Path $env:TEMP ("smoke_" + [IO.Path]::GetFileNameWithoutExtension($exe) + ".log")
+            Remove-Item $logFile -Force -ErrorAction SilentlyContinue
+            $env:CONTROLHVAC_SMOKE_LOG = $logFile
+            $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -PassThru
+            $finished = $p.WaitForExit(30000)
+            if (Test-Path $logFile) {
+              Write-Host "--- Log de $exe ---"
+              Get-Content $logFile
+            }
+            if (-not $finished) {
+              $p.Kill()
+              Write-Error "$exe superó el tiempo límite (30s) durante smoke test"
+              exit 1
+            }
+            if ($p.ExitCode -ne 0) {
+              Write-Error "$exe falló smoke test con código $($p.ExitCode)"
+              exit 1
+            }
+            Write-Host "[OK] $exe arrancó correctamente (exit 0)"
+          }
 
       - name: Validar scripts PowerShell de Windows
         shell: pwsh
