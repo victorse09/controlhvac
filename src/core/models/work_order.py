@@ -211,6 +211,7 @@ DEFAULT_CHECKLISTS = {
         {"id": "", "description": "Prueba de apertura de válvula de purga (Blowdown)", "category": "Controles"},
         {"id": "", "description": "Limpieza y calibración de sondas", "category": "Controles"},
         {"id": "", "description": "Verificación de bombas dosificadoras", "category": "Mecánico"},
+        {"id": "", "description": "Verificación de transductores y operación de desincrustante por ultrasonido (si aplica)", "category": "Eléctrico"},
         {"id": "", "description": "Inspección de filtro de lecho profundo/separador de arena", "category": "Mecánico"},
     ],
     "VRF": [

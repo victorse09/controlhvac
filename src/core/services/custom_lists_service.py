@@ -249,6 +249,7 @@ DEFAULT_CUSTOM_LISTS = {
     # TRATAMIENTO DE AGUA
     "treatment_type": [
         "Inhibidor de Corrosión e Incrustación",
+        "Desincrustante por Ultrasonido",
         "Biocida Oxidante (Cloro / Bromo)",
         "Biocida No Oxidante (Isotiazolinona)",
         "Dispersante de Lodos",
@@ -260,8 +261,10 @@ DEFAULT_CUSTOM_LISTS = {
         "Bomba Dosificadora Electromagnética",
         "Bomba Dosificadora Peristáltica",
         "Controlador Automático de Purga y Químico",
+        "Equipo Generador / Transductor de Ultrasonido",
         "Dosificación por Pulso / Caudal",
         "Dosificación Manual",
+        "No Aplica (Tratamiento Físico / Ultrasonido)",
     ],
 
     # VRV / VRF
@@ -699,6 +702,16 @@ class CustomListsService:
                 ]:
                     if tft not in self._lists["tower_fill_type"]:
                         self._lists["tower_fill_type"].insert(0, tft)
+            if "treatment_type" in self._lists:
+                if "Desincrustante por Ultrasonido" not in self._lists["treatment_type"]:
+                    self._lists["treatment_type"].append("Desincrustante por Ultrasonido")
+            if "treatment_dosing_system" in self._lists:
+                for tds in [
+                    "Equipo Generador / Transductor de Ultrasonido",
+                    "No Aplica (Tratamiento Físico / Ultrasonido)",
+                ]:
+                    if tds not in self._lists["treatment_dosing_system"]:
+                        self._lists["treatment_dosing_system"].append(tds)
             for fan_key in (
                 "fan_function", "fan_bearing_type", "fan_starting_method",
                 "fan_airflow_unit", "fan_pressure_unit", "fan_power_unit",

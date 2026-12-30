@@ -15,9 +15,11 @@
 - **☁️ Sincronización Multi-Equipo con ownCloud (WebDAV)**:
   - Nueva pestaña **Sincronización** en **Configuración** para mantener una fuente común de datos entre tu **PC de escritorio** y tu **portátil** usando tu servidor ownCloud (compatible con **IP fija** y **certificados SSL autofirmados**).
   - Motor de **sincronización bidireccional de 3 vías** basado en manifiesto SHA-256 con análisis previo (*vista previa de cambios*), políticas configurables ante conflictos, respaldo preventivo local automático (`.zip`) antes de sobrescribir archivos, acceso rápido en la barra inferior y sincronización automática opcional al iniciar y al cerrar la aplicación.
-- **❄️ Especificaciones Técnicas Ampliadas en Torres de Enfriamiento**:
-  - Se incorporó el campo personalizable **Tracción / Transmisión del Ventilador** (*Transmisión por Correa(s) y Poleas*, *Acoplamiento Directo al Eje*, *Motorreductor / Caja Reductora*, *Motorreductor con Eje Cardán*, *Motor EC Directo*).
-  - Campo dinámico **Cantidad de Correas** que se habilita automáticamente cuando la tracción utiliza correas (complementando el tipo/modelo de correa registrado en la sección de Repuestos).
+- **❄️ Especificaciones Técnicas Ampliadas en Torres de Enfriamiento y Tratamiento de Agua**:
+  - En **Torres de Enfriamiento**: nuevo campo personalizable **Tracción / Transmisión del Ventilador** (*Transmisión por Correa(s) y Poleas*, *Acoplamiento Directo al Eje*, *Motorreductor / Caja Reductora*, *Motorreductor con Eje Cardán*, *Motor EC Directo*) y campo dinámico **Cantidad de Correas**.
+  - En **Tratamiento de Agua**: soporte incorporado para **Desincrustante por Ultrasonido** (en Tipo de Tratamiento, Sistema de Dosificación / Transductores y checklist de mantenimiento).
+- **🪟 Instalador de Windows con Verificación de Python y `venv`**:
+  - El instalador para Windows (`ControlHVAC_Setup_v1.1.2.exe`, `Instalar_ControlHVAC.bat` y `run.bat`) ahora verifica automáticamente Python 3.10+, Microsoft Visual C++ Runtime y las dependencias de Python, ofreciendo descargarlos e instalarlos automáticamente si faltan y dejando operativo el entorno virtual (`venv`).
 - **🐍 Entorno Virtual Inteligente (`run.sh`)**:
   - Detección dinámica de versiones de Python (`3.10`, `3.12`, `3.13`, `3.14`, `3.15+`) con auto-reparación de enlaces y migración automática de paquetes cuando el sistema operativo actualiza su versión de Python.
 - **📦 Paquetes Oficiales y Compilación Automatizada en GitHub Releases**:

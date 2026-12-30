@@ -1,26 +1,36 @@
 ﻿# -*- mode: python ; coding: utf-8 -*-
 import os
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 block_cipher = None
 project_dir = os.path.abspath(SPECPATH)
 
 datas = [
     (os.path.join(project_dir, 'assets'), 'assets'),
-]
+] + collect_data_files('fpdf')
 
 hiddenimports = [
+    'shiboken6',
+    'PySide6',
     'PySide6.QtCore',
     'PySide6.QtGui',
     'PySide6.QtWidgets',
     'PySide6.QtSvg',
     'PySide6.QtSvgWidgets',
     'openpyxl',
+    'et_xmlfile',
     'fpdf',
+    'defusedxml',
+    'fontTools',
     'PIL',
     'PIL.Image',
     'PIL.ImageDraw',
-] + collect_submodules('src')
+    'PIL.ImageFont',
+    'PIL.ImageOps',
+    'PIL.PngImagePlugin',
+    'PIL.JpegImagePlugin',
+    'PIL.BmpImagePlugin',
+] + collect_submodules('src') + collect_submodules('fpdf') + collect_submodules('openpyxl')
 
 excludes = [
     'PySide6.QtWebEngineCore',

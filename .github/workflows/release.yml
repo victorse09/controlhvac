@@ -112,6 +112,19 @@ jobs:
         run: |
           pyinstaller --noconfirm --clean ControlHVAC.spec
 
+      - name: Validar scripts PowerShell de Windows
+        shell: pwsh
+        run: |
+          foreach ($f in @("packaging\windows\setup_python_env.ps1", "installer_gui.ps1", "install.ps1")) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error "$f : $($_.Message)" }
+              exit 1
+            }
+            Write-Host "[OK] Sintaxis PowerShell validada: $f"
+          }
+
       - name: Generar Instalador Windows con Inno Setup
         shell: pwsh
         env:

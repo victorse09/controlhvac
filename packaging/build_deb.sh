@@ -117,8 +117,8 @@ Section: utils
 Priority: optional
 Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_SIZE}
-Depends: python3 (>= 3.10), python3-venv, python3-pip
-Recommends: libxcb-cursor0, libgl1, libegl1, libxkbcommon-x11-0, zenity
+Depends: python3 (>= 3.10)
+Recommends: python3-venv, python3-pip, libxcb-cursor0, libgl1, libegl1, libxkbcommon-x11-0, zenity
 Maintainer: Victor <victorse09@gmail.com>
 Homepage: https://github.com/victorse09/controlhvac
 Description: ControlHVAC - CMMS de Climatización y Gestión de Activos HVAC

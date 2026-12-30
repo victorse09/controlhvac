@@ -1,5 +1,6 @@
 ﻿param (
-    [string]$InstallPath = "$env:LOCALAPPDATA\Programs\ControlHVAC"
+    [string]$InstallPath = "$env:LOCALAPPDATA\Programs\ControlHVAC",
+    [switch]$SkipVenv
 )
 
 $ErrorActionPreference = "Stop"
@@ -9,33 +10,62 @@ Write-Host "==============================================" -ForegroundColor Cya
 Write-Host ""
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
-$SourceDir = Join-Path $ScriptDir "ControlHVAC"
-
-if (-not (Test-Path $SourceDir)) {
-    $SourceDir = Join-Path $ScriptDir "dist\ControlHVAC"
+$CompiledDir = Join-Path $ScriptDir "ControlHVAC"
+if (-not (Test-Path $CompiledDir)) {
+    $CompiledDir = Join-Path $ScriptDir "dist\ControlHVAC"
 }
 
-if (-not (Test-Path $SourceDir)) {
-    Write-Error "No se encontraron los archivos compilados en $SourceDir"
-    exit 1
-}
-
-Write-Host "[1/3] Copiando archivos a $InstallPath..." -ForegroundColor Yellow
+Write-Host "[1/4] Copiando archivos a $InstallPath..." -ForegroundColor Yellow
 if (-not (Test-Path $InstallPath)) {
     New-Item -ItemType Directory -Path $InstallPath -Force | Out-Null
 }
 
-Copy-Item -Path "$SourceDir\*" -Destination $InstallPath -Recurse -Force
+$HasCompiledExe = $false
+if (Test-Path (Join-Path $CompiledDir "ControlHVAC.exe")) {
+    Copy-Item -Path "$CompiledDir\*" -Destination $InstallPath -Recurse -Force
+    $HasCompiledExe = $true
+}
 
-Write-Host "[2/3] Creando accesos directos..." -ForegroundColor Yellow
+foreach ($folder in @("src", "assets")) {
+    $srcFolder = Join-Path $ScriptDir $folder
+    if (Test-Path $srcFolder) {
+        Copy-Item -Path $srcFolder -Destination $InstallPath -Recurse -Force
+    }
+}
+foreach ($file in @("requirements.txt", "run.bat")) {
+    $srcFile = Join-Path $ScriptDir $file
+    if (Test-Path $srcFile) {
+        Copy-Item -Path $srcFile -Destination $InstallPath -Force
+    }
+}
+$setupHelperSrc = Join-Path $ScriptDir "packaging\windows\setup_python_env.ps1"
+if (Test-Path $setupHelperSrc) {
+    $helperDstDir = Join-Path $InstallPath "packaging\windows"
+    New-Item -ItemType Directory -Path $helperDstDir -Force | Out-Null
+    Copy-Item -Path $setupHelperSrc -Destination $helperDstDir -Force
+}
+
+if (-not $SkipVenv) {
+    Write-Host "[2/4] Verificando Python, dependencias y entorno virtual (venv)..." -ForegroundColor Yellow
+    $helperDst = Join-Path $InstallPath "packaging\windows\setup_python_env.ps1"
+    if (Test-Path $helperDst) {
+        & $helperDst -AppDir $InstallPath
+    }
+}
+
+Write-Host "[3/4] Creando accesos directos..." -ForegroundColor Yellow
 $WshShell = New-Object -ComObject WScript.Shell
+$ExePath = Join-Path $InstallPath "ControlHVAC.exe"
+$BatPath = Join-Path $InstallPath "run.bat"
+$LaunchTarget = if (Test-Path $ExePath) { $ExePath } else { $BatPath }
+$IconPath = Join-Path $InstallPath "assets\icons\app_icon.ico"
 
 # Desktop shortcut
 $DesktopPath = [Environment]::GetFolderPath("Desktop")
 $DesktopShortcut = $WshShell.CreateShortcut((Join-Path $DesktopPath "ControlHVAC.lnk"))
-$DesktopShortcut.TargetPath = (Join-Path $InstallPath "ControlHVAC.exe")
+$DesktopShortcut.TargetPath = $LaunchTarget
 $DesktopShortcut.WorkingDirectory = $InstallPath
-$DesktopShortcut.IconLocation = (Join-Path $InstallPath "assets\icons\app_icon.ico")
+if (Test-Path $IconPath) { $DesktopShortcut.IconLocation = $IconPath }
 $DesktopShortcut.Description = "ControlHVAC - Sistema CMMS de Climatización"
 $DesktopShortcut.Save()
 
@@ -46,13 +76,13 @@ if (-not (Test-Path $AppStartMenuDir)) {
     New-Item -ItemType Directory -Path $AppStartMenuDir -Force | Out-Null
 }
 $StartShortcut = $WshShell.CreateShortcut((Join-Path $AppStartMenuDir "ControlHVAC.lnk"))
-$StartShortcut.TargetPath = (Join-Path $InstallPath "ControlHVAC.exe")
+$StartShortcut.TargetPath = $LaunchTarget
 $StartShortcut.WorkingDirectory = $InstallPath
-$StartShortcut.IconLocation = (Join-Path $InstallPath "assets\icons\app_icon.ico")
+if (Test-Path $IconPath) { $StartShortcut.IconLocation = $IconPath }
 $StartShortcut.Description = "ControlHVAC - Sistema CMMS de Climatización"
 $StartShortcut.Save()
 
-Write-Host "[3/3] Instalación completada con éxito!" -ForegroundColor Green
+Write-Host "[4/4] Instalación completada con éxito!" -ForegroundColor Green
 Write-Host ""
 Write-Host "Puedes abrir ControlHVAC desde tu Escritorio o el Menú Inicio." -ForegroundColor Cyan
 Write-Host "Ruta instalada: $InstallPath" -ForegroundColor Gray

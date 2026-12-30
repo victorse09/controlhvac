@@ -1,106 +1,98 @@
 @echo off
 REM ============================================================
 REM ControlHVAC - CMMS de Climatización
-REM Script de ejecución para Windows
+REM Script de ejecución para Windows con verificación de Python y venv
 REM ============================================================
 
 setlocal enabledelayedexpansion
+chcp 65001 >nul 2>&1
 
 set "SCRIPT_DIR=%~dp0"
-set "VENV_DIR=%SCRIPT_DIR%venv"
-set "REQUIREMENTS=%SCRIPT_DIR%requirements.txt"
-set "PYTHON_MIN_MAJOR=3"
-set "PYTHON_MIN_MINOR=10"
+if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
+set "VENV_DIR=%SCRIPT_DIR%\venv"
+set "VENV_PYTHON=%VENV_DIR%\Scripts\python.exe"
+set "REQUIREMENTS=%SCRIPT_DIR%\requirements.txt"
+set "SETUP_HELPER=%SCRIPT_DIR%\packaging\windows\setup_python_env.ps1"
 
 echo ============================================
 echo   ControlHVAC - CMMS de Climatizacion
 echo ============================================
 echo.
 
-REM --- 1. Check Python version ---
-where python >nul 2>&1
-if %errorlevel% neq 0 (
-    echo [ERROR] Python no encontrado. Por favor instale Python %PYTHON_MIN_MAJOR%.%PYTHON_MIN_MINOR%+
-    echo         Descargue desde: https://www.python.org/downloads/
+REM --- 1. Fast check: if venv already exists and has all required packages, launch right away ---
+if exist "%VENV_PYTHON%" (
+    "%VENV_PYTHON%" -c "import PySide6, PIL, openpyxl, fpdf" >nul 2>&1
+    if !errorlevel! equ 0 (
+        echo [OK] Entorno virtual y dependencias verificados
+        goto :launch_app
+    )
+)
+
+REM --- 2. Run PowerShell verifier/installer (detects real Python, offers auto-download, creates venv & installs deps) ---
+if exist "%SETUP_HELPER%" (
+    echo [INFO] Verificando Python, dependencias y entorno virtual ^(venv^)...
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SETUP_HELPER%" -AppDir "%SCRIPT_DIR%"
+    if !errorlevel! neq 0 (
+        echo [ERROR] No se pudo completar la configuracion del entorno virtual.
+        pause
+        exit /b 1
+    )
+    if exist "%VENV_PYTHON%" goto :launch_app
+)
+
+REM --- 3. Fallback inline check if setup helper is not present ---
+set "PYTHON_CMD="
+py -3 -c "import sys; assert sys.version_info >= (3, 10)" >nul 2>&1
+if !errorlevel! equ 0 set "PYTHON_CMD=py -3"
+
+if not defined PYTHON_CMD (
+    python -c "import sys; assert sys.version_info >= (3, 10)" >nul 2>&1
+    if !errorlevel! equ 0 set "PYTHON_CMD=python"
+)
+
+if not defined PYTHON_CMD (
+    echo [ERROR] Python 3.10+ no encontrado.
+    echo         Descargue Python desde: https://www.python.org/downloads/
     pause
     exit /b 1
 )
 
-for /f "tokens=*" %%i in ('python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"') do set PYTHON_VERSION=%%i
-for /f "tokens=*" %%i in ('python -c "import sys; print(sys.version_info.major)"') do set PY_MAJOR=%%i
-for /f "tokens=*" %%i in ('python -c "import sys; print(sys.version_info.minor)"') do set PY_MINOR=%%i
-
-if %PY_MAJOR% lss %PYTHON_MIN_MAJOR% (
-    echo [ERROR] Python %PYTHON_VERSION% detectado. Se requiere Python %PYTHON_MIN_MAJOR%.%PYTHON_MIN_MINOR%+
-    pause
-    exit /b 1
-)
-if %PY_MAJOR% equ %PYTHON_MIN_MAJOR% (
-    if %PY_MINOR% lss %PYTHON_MIN_MINOR% (
-        echo [ERROR] Python %PYTHON_VERSION% detectado. Se requiere Python %PYTHON_MIN_MAJOR%.%PYTHON_MIN_MINOR%+
+if not exist "%VENV_PYTHON%" (
+    echo [INFO] Creando entorno virtual en %VENV_DIR%...
+    %PYTHON_CMD% -m venv "%VENV_DIR%"
+    if !errorlevel! neq 0 (
+        echo [ERROR] No se pudo crear el entorno virtual.
         pause
         exit /b 1
     )
 )
 
-echo [OK] Python %PYTHON_VERSION% detectado
+"%VENV_PYTHON%" -m pip --version >nul 2>&1
+if !errorlevel! neq 0 (
+    "%VENV_PYTHON%" -m ensurepip --upgrade >nul 2>&1
+)
 
-REM --- 2. Create virtual environment if it doesn't exist ---
-if not exist "%VENV_DIR%" (
-    echo [INFO] Creando entorno virtual...
-    python -m venv "%VENV_DIR%"
-    if %errorlevel% neq 0 (
-        echo [ERROR] No se pudo crear el entorno virtual
+"%VENV_PYTHON%" -c "import PySide6, PIL, openpyxl, fpdf" >nul 2>&1
+if !errorlevel! neq 0 (
+    echo [INFO] Instalando dependencias desde requirements.txt...
+    "%VENV_PYTHON%" -m pip install --upgrade pip --quiet
+    "%VENV_PYTHON%" -m pip install -r "%REQUIREMENTS%"
+    if !errorlevel! neq 0 (
+        echo [ERROR] Error al instalar dependencias en venv.
         pause
         exit /b 1
     )
-    echo [OK] Entorno virtual creado en %VENV_DIR%
-) else (
-    echo [OK] Entorno virtual encontrado
 )
 
-REM --- 3. Activate virtual environment ---
-echo [INFO] Activando entorno virtual...
-call "%VENV_DIR%\Scripts\activate.bat"
-echo [OK] Entorno virtual activado
-
-REM --- 4. Upgrade pip ---
-echo [INFO] Actualizando pip...
-python -m pip install --upgrade pip --quiet
-
-REM --- 5. Install/update dependencies ---
-if exist "%REQUIREMENTS%" (
-    echo [INFO] Verificando dependencias...
-    pip install -r "%REQUIREMENTS%" --quiet
-    if %errorlevel% neq 0 (
-        echo [ERROR] Error al instalar dependencias
-        call deactivate
-        pause
-        exit /b 1
-    )
-    echo [OK] Dependencias instaladas/actualizadas
-) else (
-    echo [ERROR] Archivo requirements.txt no encontrado
-    call deactivate
-    pause
-    exit /b 1
-)
-
-REM --- 6. Run the application ---
+:launch_app
 echo.
-echo [INFO] Iniciando ControlHVAC...
+echo [INFO] Iniciando ControlHVAC desde entorno virtual ^(venv^)...
 echo ============================================
 echo.
 
 cd /d "%SCRIPT_DIR%"
-python -m src.main
-
-REM --- 7. Deactivate on exit ---
-set EXIT_CODE=%errorlevel%
-echo.
-echo [INFO] Desactivando entorno virtual...
-call deactivate
-echo [OK] Aplicacion cerrada
+"%VENV_PYTHON%" -m src.main %*
+set "EXIT_CODE=%errorlevel%"
 
 if %EXIT_CODE% neq 0 (
     echo.
