@@ -98,6 +98,14 @@ def global_exception_handler(exc_type, exc_value, exc_traceback):
     msg.exec()
 
 def main():
+    # Ensure Windows taskbar displays ControlHVAC's own icon instead of generic Python icon
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("HVACSystems.ControlHVAC.CMMS")
+        except Exception:
+            pass
+
     # Set High-DPI scaling
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     

@@ -16,6 +16,7 @@ DisableProgramGroupPage=yes
 OutputDir=installer_output
 OutputBaseFilename=ControlHVAC_Setup_v{#MyAppVersion}
 SetupIconFile=assets\icons\app_icon.ico
+UninstallDisplayIcon={app}\ControlHVAC.exe
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -34,18 +35,20 @@ Name: "setupvenv"; Description: "Verificar Python 3.10+, descargar/instalar depe
 [Files]
 ; Aplicación compilada (ejecutable principal + bibliotecas Qt6/Python embebidas)
 Source: "dist\ControlHVAC\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-; Código fuente, dependencias y scripts para levantar entorno virtual (venv)
+; Ícono de aplicación en raíz y recursos/código fuente para entorno virtual (venv)
+Source: "assets\icons\app_icon.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "src\*"; DestDir: "{app}\src"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "__pycache__,*.pyc,*.pyo"
 Source: "requirements.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "run.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "packaging\windows\setup_python_env.ps1"; DestDir: "{app}\packaging\windows"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\ControlHVAC"; Filename: "{app}\ControlHVAC.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\icons\app_icon.ico"
-Name: "{group}\ControlHVAC (Entorno Virtual Python)"; Filename: "{app}\run.bat"; WorkingDir: "{app}"; IconFilename: "{app}\assets\icons\app_icon.ico"
-Name: "{group}\Verificar Dependencias Python y venv"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\packaging\windows\setup_python_env.ps1"" -AppDir ""{app}"" -Interactive"; WorkingDir: "{app}"; IconFilename: "{app}\assets\icons\app_icon.ico"
+Name: "{group}\ControlHVAC"; Filename: "{app}\ControlHVAC.exe"; WorkingDir: "{app}"; IconFilename: "{app}\ControlHVAC.exe"; IconIndex: 0
+Name: "{group}\ControlHVAC (Entorno Virtual Python)"; Filename: "{app}\run.bat"; WorkingDir: "{app}"; IconFilename: "{app}\app_icon.ico"; IconIndex: 0
+Name: "{group}\Verificar Dependencias Python y venv"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\packaging\windows\setup_python_env.ps1"" -AppDir ""{app}"" -Interactive"; WorkingDir: "{app}"; IconFilename: "{app}\app_icon.ico"; IconIndex: 0
 Name: "{group}\{cm:UninstallProgram,ControlHVAC}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\ControlHVAC"; Filename: "{app}\ControlHVAC.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\icons\app_icon.ico"; Tasks: desktopicon
+Name: "{autodesktop}\ControlHVAC"; Filename: "{app}\ControlHVAC.exe"; WorkingDir: "{app}"; IconFilename: "{app}\ControlHVAC.exe"; IconIndex: 0; Tasks: desktopicon
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\packaging\windows\setup_python_env.ps1"" -AppDir ""{app}"" -Interactive"; WorkingDir: "{app}"; StatusMsg: "Verificando Python, dependencias y creando entorno virtual (venv)..."; Flags: waituntilterminated; Tasks: setupvenv

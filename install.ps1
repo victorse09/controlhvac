@@ -58,14 +58,20 @@ $WshShell = New-Object -ComObject WScript.Shell
 $ExePath = Join-Path $InstallPath "ControlHVAC.exe"
 $BatPath = Join-Path $InstallPath "run.bat"
 $LaunchTarget = if (Test-Path $ExePath) { $ExePath } else { $BatPath }
-$IconPath = Join-Path $InstallPath "assets\icons\app_icon.ico"
+$IconCandidates = @(
+    (Join-Path $InstallPath "app_icon.ico"),
+    (Join-Path $InstallPath "assets\icons\app_icon.ico"),
+    (Join-Path $InstallPath "_internal\assets\icons\app_icon.ico")
+)
+$IconPath = ($IconCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1)
+$ShortcutIconLoc = if (Test-Path $ExePath) { "$ExePath,0" } elseif ($IconPath) { "$IconPath,0" } else { $null }
 
 # Desktop shortcut
 $DesktopPath = [Environment]::GetFolderPath("Desktop")
 $DesktopShortcut = $WshShell.CreateShortcut((Join-Path $DesktopPath "ControlHVAC.lnk"))
 $DesktopShortcut.TargetPath = $LaunchTarget
 $DesktopShortcut.WorkingDirectory = $InstallPath
-if (Test-Path $IconPath) { $DesktopShortcut.IconLocation = $IconPath }
+if ($ShortcutIconLoc) { $DesktopShortcut.IconLocation = $ShortcutIconLoc }
 $DesktopShortcut.Description = "ControlHVAC - Sistema CMMS de Climatización"
 $DesktopShortcut.Save()
 
@@ -78,7 +84,7 @@ if (-not (Test-Path $AppStartMenuDir)) {
 $StartShortcut = $WshShell.CreateShortcut((Join-Path $AppStartMenuDir "ControlHVAC.lnk"))
 $StartShortcut.TargetPath = $LaunchTarget
 $StartShortcut.WorkingDirectory = $InstallPath
-if (Test-Path $IconPath) { $StartShortcut.IconLocation = $IconPath }
+if ($ShortcutIconLoc) { $StartShortcut.IconLocation = $ShortcutIconLoc }
 $StartShortcut.Description = "ControlHVAC - Sistema CMMS de Climatización"
 $StartShortcut.Save()
 

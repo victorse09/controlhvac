@@ -220,14 +220,21 @@ $installBtn.Add_Click({
         $exeTarget = Join-Path $targetPath "ControlHVAC.exe"
         $batTarget = Join-Path $targetPath "run.bat"
         $launchTarget = if (Test-Path $exeTarget) { $exeTarget } else { $batTarget }
-        $iconTarget = Join-Path $targetPath "assets\icons\app_icon.ico"
+        $iconCandidates = @(
+            (Join-Path $targetPath "app_icon.ico"),
+            (Join-Path $targetPath "assets\icons\app_icon.ico"),
+            (Join-Path $targetPath "_internal\assets\icons\app_icon.ico")
+        )
+        $iconTarget = ($iconCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1)
+        $exeIconLoc = if (Test-Path $exeTarget) { "$exeTarget,0" } elseif ($iconTarget) { "$iconTarget,0" } else { $null }
+        $batIconLoc = if ($iconTarget) { "$iconTarget,0" } else { $exeIconLoc }
 
         if ($chkDesktop.Checked) {
             $desktopDir = [Environment]::GetFolderPath("Desktop")
             $dShortcut = $wshShell.CreateShortcut((Join-Path $desktopDir "ControlHVAC.lnk"))
             $dShortcut.TargetPath = $launchTarget
             $dShortcut.WorkingDirectory = $targetPath
-            if (Test-Path $iconTarget) { $dShortcut.IconLocation = $iconTarget }
+            if ($exeIconLoc) { $dShortcut.IconLocation = $exeIconLoc }
             $dShortcut.Description = "ControlHVAC CMMS"
             $dShortcut.Save()
         }
@@ -239,7 +246,7 @@ $installBtn.Add_Click({
             $sShortcut = $wshShell.CreateShortcut((Join-Path $appMenu "ControlHVAC.lnk"))
             $sShortcut.TargetPath = $launchTarget
             $sShortcut.WorkingDirectory = $targetPath
-            if (Test-Path $iconTarget) { $sShortcut.IconLocation = $iconTarget }
+            if ($exeIconLoc) { $sShortcut.IconLocation = $exeIconLoc }
             $sShortcut.Description = "ControlHVAC CMMS"
             $sShortcut.Save()
 
@@ -247,7 +254,7 @@ $installBtn.Add_Click({
                 $vShortcut = $wshShell.CreateShortcut((Join-Path $appMenu "ControlHVAC (Entorno Virtual Python).lnk"))
                 $vShortcut.TargetPath = $batTarget
                 $vShortcut.WorkingDirectory = $targetPath
-                if (Test-Path $iconTarget) { $vShortcut.IconLocation = $iconTarget }
+                if ($batIconLoc) { $vShortcut.IconLocation = $batIconLoc }
                 $vShortcut.Description = "ControlHVAC CMMS (Ejecutar con venv)"
                 $vShortcut.Save()
             }
