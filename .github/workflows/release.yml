@@ -112,6 +112,18 @@ jobs:
         run: |
           pyinstaller --noconfirm --clean ControlHVAC.spec
 
+      - name: Probar arranque de ejecutables Windows (smoke test)
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $p1 = Start-Process -FilePath "dist\ControlHVAC\ControlHVAC.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($p1.ExitCode -ne 0) { Write-Error "ControlHVAC.exe falló smoke test con código $($p1.ExitCode)"; exit 1 }
+          Write-Host "[OK] dist\ControlHVAC\ControlHVAC.exe arrancó correctamente"
+          $p2 = Start-Process -FilePath "dist\ControlHVAC_Portable.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($p2.ExitCode -ne 0) { Write-Error "ControlHVAC_Portable.exe falló smoke test con código $($p2.ExitCode)"; exit 1 }
+          Write-Host "[OK] dist\ControlHVAC_Portable.exe arrancó correctamente"
+
       - name: Validar scripts PowerShell de Windows
         shell: pwsh
         run: |

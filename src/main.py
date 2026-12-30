@@ -6,11 +6,27 @@ import faulthandler
 # Suppress noisy KDE/Qt icon-theme warnings on Linux desktops (e.g. kf.iconthemes: Icon theme "AdwaitaLegacy" not found)
 os.environ.setdefault("QT_LOGGING_RULES", "kf.iconthemes.debug=false;kf.iconthemes.warning=false")
 
+# On Windows windowed builds (PyInstaller console=False), sys.stdout/sys.stderr can be None
+if sys.stdout is None:
+    try:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    except Exception:
+        pass
+if sys.stderr is None:
+    try:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    except Exception:
+        pass
+
 from PySide6.QtWidgets import QApplication, QMessageBox
 from PySide6.QtGui import QIcon
 from PySide6.QtCore import Qt, QLoggingCategory
 
-faulthandler.enable()
+try:
+    if sys.stderr is not None and hasattr(sys.stderr, "fileno"):
+        faulthandler.enable()
+except Exception:
+    pass
 QLoggingCategory.setFilterRules("kf.iconthemes.debug=false\nkf.iconthemes.warning=false")
 
 from src.app.config import AppConfig, APP_NAME, APP_ORGANIZATION, APP_VERSION
@@ -22,7 +38,11 @@ from src.ui.main_window import MainWindow
 def global_exception_handler(exc_type, exc_value, exc_traceback):
     """Global exception handler to show error messages to the user."""
     traceback_str = "".join(traceback.format_exception(exc_type, exc_value, exc_traceback))
-    print("Excepción no manejada:", traceback_str, file=sys.stderr)
+    if sys.stderr is not None:
+        try:
+            print("Excepción no manejada:", traceback_str, file=sys.stderr)
+        except Exception:
+            pass
     
     msg = QMessageBox()
     msg.setIcon(QMessageBox.Icon.Critical)
@@ -71,6 +91,11 @@ def main():
 
     # Apply saved theme
     apply_theme(app, state_manager.get_theme())
+
+    # Smoke-test mode (used by CI to verify frozen executables start cleanly)
+    if "--smoke-test" in sys.argv:
+        splash.close()
+        sys.exit(0)
 
     # Set app icon
     app_icon = IconManager.get_icon("app_icon")
