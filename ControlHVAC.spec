@@ -1,9 +1,12 @@
 ﻿# -*- mode: python ; coding: utf-8 -*-
 import os
+import sys
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 block_cipher = None
 project_dir = os.path.abspath(SPECPATH)
+if project_dir not in sys.path:
+    sys.path.insert(0, project_dir)
 
 datas = [
     (os.path.join(project_dir, 'assets'), 'assets'),

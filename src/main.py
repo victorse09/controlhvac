@@ -46,13 +46,36 @@ QLoggingCategory.setFilterRules("kf.iconthemes.debug=false\nkf.iconthemes.warnin
 
 _smoke_log("2. PySide6 imported")
 
-from src.app.config import AppConfig, APP_NAME, APP_ORGANIZATION, APP_VERSION
-from src.app.state_manager import StateManager
-from src.ui.theme import apply_theme
-from src.ui.icon_manager import IconManager
-from src.ui.main_window import MainWindow
+def _early_excepthook(exc_type, exc_value, exc_traceback):
+    traceback_str = "".join(traceback.format_exception(exc_type, exc_value, exc_traceback))
+    _smoke_log(f"UNHANDLED EXCEPTION:\n{traceback_str}")
+    if sys.stderr is not None:
+        try:
+            print("Excepción no manejada:", traceback_str, file=sys.stderr)
+        except Exception:
+            pass
+    if _SMOKE_TEST:
+        os._exit(1)
 
-_smoke_log("3. app modules imported")
+if _SMOKE_TEST:
+    sys.excepthook = _early_excepthook
+
+try:
+    from src.app.config import AppConfig, APP_NAME, APP_ORGANIZATION, APP_VERSION
+    _smoke_log("2a. config imported")
+    from src.app.state_manager import StateManager
+    _smoke_log("2b. state_manager imported")
+    from src.ui.theme import apply_theme
+    _smoke_log("2c. theme imported")
+    from src.ui.icon_manager import IconManager
+    _smoke_log("2d. icon_manager imported")
+    from src.ui.main_window import MainWindow
+    _smoke_log("3. app modules imported")
+except BaseException as _imp_err:
+    _smoke_log(f"IMPORT ERROR:\n{traceback.format_exc()}")
+    if _SMOKE_TEST:
+        os._exit(1)
+    raise
 
 def global_exception_handler(exc_type, exc_value, exc_traceback):
     """Global exception handler to show error messages to the user."""
