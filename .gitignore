@@ -19,8 +19,8 @@ flatpak-repo/
 *.deb
 *.flatpak
 
-# Datos locales del usuario y backups (se autogeneran en ejecución)
-data/
+# Datos locales del usuario y backups (solo carpeta raíz /data/, no src/data/)
+/data/
 
 # Archivos de pruebas y reportes temporales
 test_*.pdf
